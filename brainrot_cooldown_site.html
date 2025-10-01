@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BRAINROT - Cooldown</title>
+  <style>
+    :root{--bg:#0b1020;--card:#0f1724;--accent:#ff4d6d;--muted:#9aa4b2}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:linear-gradient(180deg,#061024 0%,#071428 100%);color:#fff}
+    .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:32px}
+    .card{background:rgba(255,255,255,0.03);padding:48px;border-radius:16px;box-shadow:0 10px 30px rgba(2,6,23,0.6);text-align:center;width:100%;max-width:720px}
+    h1{font-size:clamp(48px,14vw,120px);line-height:0.9;margin:0 0 18px;font-weight:800;letter-spacing:-2px}
+    p.lead{margin:0 0 28px;color:var(--muted);font-size:16px}
+    .btn{appearance:none;border:0;padding:18px 36px;font-size:18px;border-radius:12px;background:linear-gradient(90deg,var(--accent),#ff7a95);color:#fff;cursor:pointer;box-shadow:0 8px 24px rgba(255,77,109,0.18)}
+    .btn:disabled{opacity:0.35;cursor:not-allowed;box-shadow:none}
+    .meta{margin-top:16px;color:var(--muted);font-size:14px}
+    .countdown{font-weight:700}
+    footer{margin-top:20px;color:#7f8a98;font-size:12px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" role="main">
+      <h1 id="title">FREE BRAINROT</h1>
+      <p class="lead">Click the button below — it will be locked for 1 minute as soon as you enter the page.</p>
+
+      <button id="actionBtn" class="btn" aria-live="polite">Loading...</button>
+
+      <div class="meta">Time remaining: <span id="time" class="countdown">--:--</span></div>
+      <footer>Example project • Reload the page to test cooldown persistence.</footer>
+    </div>
+  </div>
+
+  <script>
+    const COOLDOWN_SECONDS = 60;
+    const STORAGE_KEY = 'robux_cooldown_expires_at';
+    const REDIRECT_URL = 'https://www.roblox.com/share?code=00bd3117c3800a44badb686c2a215f1e&type=Server';
+
+    const btn = document.getElementById('actionBtn');
+    const timeEl = document.getElementById('time');
+
+    function formatTimeLeft(seconds){
+      const m = Math.floor(seconds/60).toString().padStart(2,'0');
+      const s = Math.floor(seconds%60).toString().padStart(2,'0');
+      return m + ':' + s;
+    }
+
+    function startCooldown(seconds){
+      const expiresAt = Date.now() + seconds*1000;
+      localStorage.setItem(STORAGE_KEY, String(expiresAt));
+      setStateFromStorage();
+    }
+
+    function clearCooldown(){
+      localStorage.removeItem(STORAGE_KEY);
+      setStateFromStorage();
+    }
+
+    function getExpiresAt(){
+      const v = localStorage.getItem(STORAGE_KEY);
+      return v ? Number(v) : 0;
+    }
+
+    function setStateFromStorage(){
+      const expiresAt = getExpiresAt();
+      const now = Date.now();
+      const remainingMs = Math.max(0, expiresAt - now);
+      if (remainingMs > 0){
+        disableFor( Math.ceil(remainingMs/1000) );
+      } else {
+        enableButton();
+      }
+    }
+
+    let intervalId = null;
+    function disableFor(seconds){
+      let remaining = seconds;
+      updateUIForRemaining(remaining);
+      btn.disabled = true;
+      btn.setAttribute('aria-disabled', 'true');
+      btn.textContent = 'Please wait...';
+
+      if (intervalId) clearInterval(intervalId);
+      intervalId = setInterval(()=>{
+        remaining -= 1;
+        if (remaining <= 0){
+          clearInterval(intervalId);
+          clearCooldown();
+          return;
+        }
+        updateUIForRemaining(remaining);
+      }, 1000);
+    }
+
+    function updateUIForRemaining(remaining){
+      timeEl.textContent = formatTimeLeft(remaining);
+    }
+
+    function enableButton(){
+      if (intervalId) { clearInterval(intervalId); intervalId = null }
+      btn.disabled = false;
+      btn.removeAttribute('aria-disabled');
+      btn.textContent = 'Get Robux';
+      timeEl.textContent = formatTimeLeft(0);
+
+      // When button becomes enabled, add click to redirect
+      btn.onclick = () => {
+        window.location.href = REDIRECT_URL;
+      };
+    }
+
+    window.addEventListener('load', ()=>{
+      const expiresAt = getExpiresAt();
+      const now = Date.now();
+      if (!expiresAt || expiresAt <= now){
+        startCooldown(COOLDOWN_SECONDS);
+      } else {
+        setStateFromStorage();
+      }
+    });
+
+    window.addEventListener('storage', ()=> setStateFromStorage());
+  </script>
+</body>
+</html>
